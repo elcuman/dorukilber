@@ -71,6 +71,8 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}
 .links{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .link-pill{font-size:12px;text-decoration:none;color:var(--blue-dark);background:var(--blue-soft);padding:6px 10px;border-radius:9px;font-weight:600}
 .link-pill:hover{background:#d6e6ed}
+.link-pill.has-img{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 4px}
+.link-pill img{width:34px;height:44px;object-fit:cover;border-radius:6px;background:#fff}
 .secondary-btn{border:1px solid var(--blue-dark);color:var(--blue-dark);padding:10px 16px;border-radius:13px;font-weight:700;text-align:center;text-decoration:none;font-size:13px}
 .secondary-btn:hover{background:var(--blue-soft)}
 a.product-image{text-decoration:none;cursor:pointer}
@@ -297,8 +299,8 @@ function isDone(p) { return isGroupP(p) ? getCollectedAmount(p) >= Number(p.targ
 function progressOf(p) { return isGroupP(p) ? Math.min(1, getCollectedAmount(p) / Number(p.target_amount)) : Math.min(1, getReservedQuantity(p.id) / Number(p.quantity || 1)); }
 function parseLinks(str) {
 return String(str || "").split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => {
-const i = l.lastIndexOf("|http");
-if (i > -1) return { label: l.slice(0, i), url: l.slice(i + 1) };
+const parts = l.split("|");
+if (parts.length >= 2 && /^https?:/.test(parts[1])) return { label: parts[0], url: parts[1], img: parts[2] || "" };
 try { return { label: new URL(l).hostname.replace("www.", ""), url: l }; } catch(e) { return null; }
 }).filter(Boolean);
 }
@@ -359,7 +361,7 @@ ${p.price_note ? `<div class="price-tag">${escapeHtml(p.price_note)}</div>` : ""
 ${group ? `<span class="group-gift-badge">🤝 Ortak Hediye / Katkı</span>` : ""}
 ${p.description ? `<div class="product-description">${escapeHtml(p.description)}</div>` : ""}
 ${p.brand ? `<div class="meta"><div><span>Marka/Model:</span> ${escapeHtml(p.brand)} ${escapeHtml(p.model || "")}</div></div>` : ""}
-${links.length ? `<div class="links">${links.map(l => `<a class="link-pill" href="${escapeHtml(l.url)}" target="_blank" rel="noopener">${escapeHtml(l.label)} ↗</a>`).join("")}</div>` : ""}
+${links.length ? `<div class="links">${links.map(l => `<a class="link-pill${l.img ? ' has-img' : ''}" href="${escapeHtml(l.url)}" target="_blank" rel="noopener">${l.img ? `<img src="${escapeHtml(l.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${escapeHtml(l.label)} ↗</a>`).join("")}</div>` : ""}
 <div class="status-badge ${full ? 'full' : ''}">${status}</div>
 ${(group || Number(p.quantity) > 1) ? `<div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%;"></div></div>` : ""}
 <div class="button-group">
