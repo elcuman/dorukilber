@@ -256,6 +256,7 @@ const ADMIN_PASSWORD = "ilber2026";
 document.addEventListener("DOMContentLoaded", async () => { renderPregnancy(); startCountdown(); await loadData(); });
 async function loadData() {
 const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+let fromSheet = false;
 const renderAll = () => { renderChips(); renderSummary(); renderProducts(); if (adminLoggedIn) renderAdmin(); };
 // 1) Yerel listeyi hemen göster
 const lp = localStorage.getItem(LS_P), lr = localStorage.getItem(LS_R);
@@ -268,7 +269,13 @@ localStorage.setItem("ilber_products_ver", window.PRODUCTS_VERSION || "");
 saveDataLocal();
 }
 renderAll();
-// 2) Ortak veritabanından güncelle (en fazla 5 sn bekle)
+// 2) Google Sheet'ten güncel ürün listesi (en fazla 6 sn bekle)
+try {
+const sheetProducts = await withTimeout(loadFromSheet(), 6000);
+products = sheetProducts; localStorage.setItem(LS_P, JSON.stringify(products)); renderAll(); fromSheet = true;
+} catch(e) { console.log("Google Sheet okunamadı, kayıtlı liste gösteriliyor.", e); }
+// 3) Ortak veritabanından rezervasyonlar (en fazla 5 sn bekle; eski demo dönemine ait kayıtlar yok sayılır)
+const NEW_LIST_START = Date.parse("2026-12-07T16:00:00Z");
 if (supabaseClient) {
 try {
 const [resP, resR] = await withTimeout(Promise.all([
@@ -277,7 +284,9 @@ supabaseClient.from("reservations").select("*").order("created_at", { ascending:
 ]), 5000);
 const OLD_DEMO = ["Park Yatak & Anne Yanı Beşik","3'ü 1 Araç Bebek Arabası (Oto Koltuklu)","Bebek Bakım Çantası & Alt Açma Seti","Cam Biberon Seti (0-6 Ay)","Müslin Örtü Seti (4'lü)"];
 const rows = (resP.data || []).filter(p => !OLD_DEMO.includes(p.name));
-if (!resP.error && rows.length > 0) { products = rows; reservations = resR.data || []; renderAll(); }
+if (resR.data) resR.data = resR.data.filter(r => Date.parse(r.created_at) >= NEW_LIST_START);
+if (!fromSheet && !resP.error && rows.length > 0) { products = rows; reservations = resR.data || []; renderAll(); }
+else if (fromSheet && !resR.error && resR.data && resR.data.length) { reservations = resR.data; renderAll(); }
 else if (!resR.error && resR.data && resR.data.length) {
 const ids = new Set(products.map(p => Number(p.id)));
 const extra = resR.data.filter(r => ids.has(Number(r.product_id)) && !reservations.some(x => String(x.id) === String(r.id)));
@@ -287,6 +296,43 @@ if (extra.length) { reservations = reservations.concat(extra); renderAll(); }
 }
 }
 function saveDataLocal() { localStorage.setItem(LS_P, JSON.stringify(products)); localStorage.setItem(LS_R, JSON.stringify(reservations)); }
+/* GOOGLE SHEETS CANLI LİSTE — ürünler sayfa açılışında doğrudan Sheet'ten okunur */
+const SHEET_CSV = "https://docs.google.com/spreadsheets/d/1yFofaGpHZl1Su_tgIQ12_X3YBtpzeJ3_scPxvL_cQ5w/gviz/tq?tqx=out:csv&gid=0";
+function parseCSV(t){const rows=[];let r=[],f="",q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else{if(c=='"')q=true;else if(c==','){r.push(f);f=""}else if(c=='\n'){r.push(f);rows.push(r);r=[];f=""}else if(c!='\r')f+=c}}if(f||r.length){r.push(f);rows.push(r)}return rows}
+const normName = s => String(s||"").toLocaleLowerCase("tr-TR").replace(/taçınabilir/g,"taşınabilir").replace(/[^a-zçğıöşü0-9]+/g," ").trim();
+const SITE_NAMES = {trendyol:"Trendyol",ikea:"IKEA",tinylamb:"Tinylamb",zeytex:"Zeytex","e-bebek":"e-bebek",lcw:"LC Waikiki",ilaysmabel:"İlaysmabel",mustela:"Mustela",pureseednatural:"Pureseed",weebaby:"Wee Baby",braunshop:"Braun",siveno:"Siveno",incia:"İncia",lansinoh:"Lansinoh",hepsiburada:"Hepsiburada",amazon:"Amazon",ebebek:"e-bebek",mothercare:"Mothercare",koton:"Koton",defacto:"DeFacto",watsons:"Watsons",gratis:"Gratis"};
+function siteName(u){try{const h=new URL(u).hostname.toLowerCase();for(const k in SITE_NAMES)if(h.includes(k))return SITE_NAMES[k];return h.replace("www.","")}catch(e){return "Link"}}
+function cleanUrl(u){try{const x=new URL(u);[...x.searchParams.keys()].forEach(k=>{if(/^(utm_|gclid|gbraid|gad_|_gl|srsltid|boutiqueId|merchantId)/i.test(k))x.searchParams.delete(k)});x.hash="";return x.toString()}catch(e){return u}}
+function catOf(n){n=n.toLocaleLowerCase("tr-TR");const R=[["Giyim",["atlet","tulum","tişört","eşofman","çorap","patik","mont","bere","şapka","body","pijama","hırka","elbise"]],["Beslenme",["biberon","emzik","süt","pompa","önlük","ağız","mama","göğüs"]],["Bez & Alt Değiştirme",["bez","alt açma","alt değiştirme","mendil","pamuk","pişik"]],["Banyo & Bakım",["banyo","bornoz","havlu","şampuan","yağı","tarak","kulak","deterjan","çamaşır","krem","losyon","makas"]],["Sağlık & Güvenlik",["burun","ateş","termometre","nem","aspiratör","serum"]],["Uyku & Tekstil",["çarşaf","örtü","müslin","alez","uyku","battaniye","yastık","nevresim"]],["Taşıma",["sling","taşıma","kanguru","araba","puset","koltuk"]],["Bebek Odası",["aydınlatma","ampul","avize","lamba","beşik","dolap","oyuncak","mobil"]]];for(const [c,ks] of R)if(ks.some(k=>n.includes(k)))return c;return "Diğer"}
+const tl = x => Math.round(x).toLocaleString("tr-TR") + " TL";
+function numTR(s){s=String(s||"").trim();if(/\n/.test(s))return null;s=s.replace(/[₺\s]|TRY|TL/g,"");if(!s)return null;if(/^\d{1,3}(\.\d{3})*(,\d+)?$/.test(s)||/^\d+(,\d+)?$/.test(s))return parseFloat(s.replace(/\./g,"").replace(",","."));return null}
+function priceOf(approx,real){const r=numTR(real);if(r!=null)return tl(r);if(real&&real.trim()){const vals=(real.replace(/\(.*?\)/g,"").match(/\d[\d.]*/g)||[]).map(v=>parseFloat(v.replace(/\./g,"")));const ex=(real.match(/\((.*?)\)/)||[])[1];if(vals.length)return vals.map(tl).join(" / ")+(ex?` (${ex})`:"")}const a=numTR(approx);return a!=null?"~"+tl(a):""}
+function rowToProduct(r, known){
+  let name=String(r[1]||"").trim().replace("Taçınabilir","Taşınabilir"); name=name.charAt(0).toLocaleUpperCase("tr-TR")+name.slice(1);
+  const m=name.match(/(\d+)\s*(adet|set|çift|paket)/i);
+  const links=[];let brand="";const sizes=new Set();
+  String(r[5]||"").split(/\n+/).map(s=>s.trim()).filter(Boolean).forEach(line=>{
+    const mu=line.match(/https?:\/\/\S+/);
+    if(mu){const u=cleanUrl(mu[0]);const lab=(line.slice(mu.index+mu[0].length).match(/\(([^)]*)\)/)||[])[1];if(lab&&/ay|doğan/i.test(lab))sizes.add(lab.trim());
+      const old=known&&known.linkMap[u];links.push(siteName(u)+(lab?` · ${lab.trim()}`:"")+"|"+u+(old?"|"+old:""));}
+    else brand=line.replace(" | "," · ");
+  });
+  let desc=known&&known.p.description||"";
+  if(!desc&&sizes.size)desc="Beden seçenekleri: "+[...sizes].join(", ")+". Linklerden birini veya benzerini seçebilirsiniz.";
+  return {id: known?known.p.id:1000+Math.abs([...normName(name)].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7))%900000,
+    name, category: known&&known.p.category||catOf(name), quantity: m?parseInt(m[1]):1, target_amount:0, collected_amount:0,
+    brand, description: desc, image: known&&known.p.image||"", link: links.join("\n"), price_note: priceOf(r[3], r[4])};
+}
+async function loadFromSheet(){
+  const res = await fetch(SHEET_CSV + "&t=" + Date.now());
+  if(!res.ok) throw new Error("sheet " + res.status);
+  const rows = parseCSV(await res.text()).filter(r=>r[1]&&r[1].trim()&&r[1].trim()!=="Gereksinim");
+  if(!rows.length) throw new Error("sheet boş");
+  const byName={}; (window.INITIAL_PRODUCTS||[]).forEach(p=>{const linkMap={};String(p.link||"").split("\n").forEach(l=>{const a=l.split("|");if(a[1]&&a[2])linkMap[a[1]]=a[2]});byName[normName(p.name)]={p,linkMap}});
+  const seen=new Set();
+  return rows.map(r=>{const p=rowToProduct(r, byName[normName(r[1])]); while(seen.has(p.id))p.id++; seen.add(p.id); return p;});
+}
+
 /* HESAPLAR */
 const isGroupP = p => Number(p.target_amount) > 0;
 function getReservedQuantity(id) { return reservations.filter(r => Number(r.product_id) === Number(id)).reduce((s, r) => s + (Number(r.quantity) || 0), 0); }
