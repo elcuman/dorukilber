@@ -297,7 +297,7 @@ if (extra.length) { reservations = reservations.concat(extra); renderAll(); }
 }
 function saveDataLocal() { localStorage.setItem(LS_P, JSON.stringify(products)); localStorage.setItem(LS_R, JSON.stringify(reservations)); }
 /* GOOGLE SHEETS CANLI LİSTE — ürünler sayfa açılışında doğrudan Sheet'ten okunur */
-const SHEET_CSV = "https://docs.google.com/spreadsheets/d/1yFofaGpHZl1Su_tgIQ12_X3YBtpzeJ3_scPxvL_cQ5w/gviz/tq?tqx=out:csv&gid=0";
+const SHEET_CSV = "https://docs.google.com/spreadsheets/d/1yFofaGpHZl1Su_tgIQ12_X3YBtpzeJ3_scPxvL_cQ5w/export?format=csv&gid=0";
 function parseCSV(t){const rows=[];let r=[],f="",q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else{if(c=='"')q=true;else if(c==','){r.push(f);f=""}else if(c=='\n'){r.push(f);rows.push(r);r=[];f=""}else if(c!='\r')f+=c}}if(f||r.length){r.push(f);rows.push(r)}return rows}
 const normName = s => String(s||"").toLocaleLowerCase("tr-TR").replace(/taçınabilir/g,"taşınabilir").replace(/[^a-zçğıöşü0-9]+/g," ").trim();
 const SITE_NAMES = {trendyol:"Trendyol",ikea:"IKEA",tinylamb:"Tinylamb",zeytex:"Zeytex","e-bebek":"e-bebek",lcw:"LC Waikiki",ilaysmabel:"İlaysmabel",mustela:"Mustela",pureseednatural:"Pureseed",weebaby:"Wee Baby",braunshop:"Braun",siveno:"Siveno",incia:"İncia",lansinoh:"Lansinoh",hepsiburada:"Hepsiburada",amazon:"Amazon",ebebek:"e-bebek",mothercare:"Mothercare",koton:"Koton",defacto:"DeFacto",watsons:"Watsons",gratis:"Gratis"};
