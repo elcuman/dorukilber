@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>İlber Doruk Geliyor! 👶</title>
-<meta name="description" content="Minik İlber Doruk'un ihtiyaç listesi — Buse & Ufuk">
+<title>Doruk İlber Geliyor! 👶</title>
+<meta name="description" content="Minik Doruk İlber'in ihtiyaç listesi — Buse & Ufuk">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="products.js"></script>
 <style>
@@ -108,8 +108,8 @@ footer{background:#293d4a;color:#dce4e8;padding:35px 0;text-align:center}
 <header class="hero">
 <div class="container hero-content">
 <div class="eyebrow">ŞUBAT 2027'DE ARAMIZDA 👶</div>
-<h1>İlber Doruk<br>Geliyor!</h1>
-<p>Minik İlber Doruk'un ihtiyaçlarını birlikte tamamlayalım. Listeden istediğiniz ürünü tek başınıza alabilir ya da birden fazla adetli ürünlerden bir kısmını üstlenebilirsiniz.</p>
+<h1>Doruk İlber<br>Geliyor!</h1>
+<p>Minik Doruk İlber'in ihtiyaçlarını birlikte tamamlayalım. Listeden istediğiniz ürünü tek başınıza alabilir ya da birden fazla adetli ürünlerden bir kısmını üstlenebilirsiniz.</p>
 <div class="parents">Buse &amp; Ufuk ❤️</div>
 </div>
 </header>
@@ -120,7 +120,7 @@ footer{background:#293d4a;color:#dce4e8;padding:35px 0;text-align:center}
 <div>
 <div class="section-label">Şu an yaklaşık</div>
 <h2 id="weekTitle">—. Hafta</h2>
-<p>İlber Doruk yaklaşık bir <strong id="fruitName">—</strong> büyüklüğünde. 🌱</p>
+<p>Doruk İlber yaklaşık bir <strong id="fruitName">—</strong> büyüklüğünde. 🌱</p>
 <div class="stats">
 <div class="stat"><strong id="lenStat">—</strong><span>Boy</span></div>
 <div class="stat"><strong id="wStat">—</strong><span>Ağırlık</span></div>
@@ -131,7 +131,7 @@ footer{background:#293d4a;color:#dce4e8;padding:35px 0;text-align:center}
 </div>
 <div class="card countdown">
 <div class="section-label">Tahmini doğuma kalan</div>
-<h3>İlber Doruk'u bekliyoruz ✨</h3>
+<h3>Doruk İlber'i bekliyoruz ✨</h3>
 <div class="count-grid">
 <div class="count-box"><strong id="days">--</strong><span>Gün</span></div>
 <div class="count-box"><strong id="hours">--</strong><span>Saat</span></div>
@@ -196,7 +196,7 @@ footer{background:#293d4a;color:#dce4e8;padding:35px 0;text-align:center}
 <div class="form-group"><label>Adınız Soyadınız *</label><input id="resName" placeholder="Örn. Ayşe Teyze" required></div>
 <div id="singleQtyGroup" class="form-group"><label>Kaç Adet Alacaksınız?</label><select id="resQuantity"></select></div>
 <div id="groupAmountGroup" class="form-group" style="display:none;"><label>Katkı Miktarınız (TL) *</label><input id="resAmount" type="number" min="50" step="50" placeholder="Örn. 500"></div>
-<div class="form-group"><label>İlber Doruk'a Notunuz (İsteğe Bağlı)</label><textarea id="resNote" placeholder="Minik İlber'e tatlı bir mesaj bırakabilirsiniz..."></textarea></div>
+<div class="form-group"><label>Doruk İlber'e Notunuz (İsteğe Bağlı)</label><textarea id="resNote" placeholder="Minik Doruk'a tatlı bir mesaj bırakabilirsiniz..."></textarea></div>
 <button class="primary-btn" type="submit">Hediyeyi Onayla ❤️</button>
 </form>
 </div>
@@ -233,7 +233,7 @@ footer{background:#293d4a;color:#dce4e8;padding:35px 0;text-align:center}
 <div id="toast" class="toast"></div>
 <footer>
 <div class="container">
-<strong>İlber Doruk</strong>
+<strong>Doruk İlber</strong>
 <div style="margin-top:6px;font-size:13px;">Sevgiyle bekleniyor. 🤍</div>
 <button onclick="openModal('adminLoginModal')" style="margin-top:18px;border:0;background:transparent;color:#9fb0b9;font-size:11px;cursor:pointer;">Ebeveyn Girişi (Admin)</button>
 </div>
@@ -525,7 +525,7 @@ const daysLeft = Math.ceil((DUE - new Date()) / 86400000);
 const WEEK_ANCHOR = new Date("2026-12-08T00:00:00+03:00");
 const week = Math.max(20, Math.min(40, 32 + Math.floor((Date.now() - WEEK_ANCHOR) / (7 * 86400000))));
 const s = SIZES[week];
-document.getElementById("weekTitle").textContent = daysLeft <= 0 ? "Hoş geldin İlber Doruk!" : `${week}. Hafta`;
+document.getElementById("weekTitle").textContent = daysLeft <= 0 ? "Hoş geldin Doruk İlber!" : `${week}. Hafta`;
 document.getElementById("fruitName").textContent = s[0].toLocaleLowerCase("tr-TR");
 document.getElementById("fruitStat").textContent = s[0];
 document.getElementById("fruitEmoji").textContent = s[1];
