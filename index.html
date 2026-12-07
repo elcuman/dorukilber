@@ -257,10 +257,13 @@ const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTim
 const renderAll = () => { renderChips(); renderSummary(); renderProducts(); if (adminLoggedIn) renderAdmin(); };
 // 1) Yerel listeyi hemen göster
 const lp = localStorage.getItem(LS_P), lr = localStorage.getItem(LS_R);
+const lv = localStorage.getItem("ilber_products_ver");
 if (!products.length) {
-products = lp ? JSON.parse(lp) : INITIAL_PRODUCTS;
+// Liste güncellendiyse (yeni sürüm) tarayıcıdaki eski kopya yerine yenisi kullanılır; rezervasyonlar korunur
+products = (lp && lv === window.PRODUCTS_VERSION) ? JSON.parse(lp) : INITIAL_PRODUCTS;
 reservations = lr ? JSON.parse(lr) : [];
-if (!lp) saveDataLocal();
+localStorage.setItem("ilber_products_ver", window.PRODUCTS_VERSION || "");
+saveDataLocal();
 }
 renderAll();
 // 2) Ortak veritabanından güncelle (en fazla 5 sn bekle)
