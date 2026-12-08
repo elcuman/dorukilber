@@ -337,7 +337,7 @@ async function loadFromSheet(){
   // Fotoğrafı olmayan satır: aynı ürün grubunun fotoğrafı ("Atlet çıtçıtlı uzun kol / 3-6 Ay" → "Atlet çıtçıtlı uzun kol"), yoksa linkten otomatik
   const base = n => normName(String(n).split(/\s[\/–-]\s|\s\/|\/\s/)[0]);
   const pool = list.concat(window.INITIAL_PRODUCTS||[]).filter(q=>q.image&&!String(q.image).startsWith("/api/"));
-  list.forEach(p=>{ if(!p.image){ const b=base(p.name); const q=pool.find(q=>q!==p&&(base(q.name)===b||normName(q.name).startsWith(b+" ")));
+  list.forEach(p=>{ if(!p.image){ const b=base(p.name); const same=q=>q!==p&&(base(q.name)===b||normName(q.name).startsWith(b+" ")); const q=pool.find(q=>same(q)&&!/lcwaikiki/.test(q.image))||pool.find(same);
     p.image = q ? q.image : (p._first ? "/api/og?url="+encodeURIComponent(p._first) : ""); } delete p._first; });
   return list;
 }
