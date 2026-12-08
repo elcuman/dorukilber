@@ -285,6 +285,20 @@ supabaseClient.from("reservations").select("*").order("created_at", { ascending:
 const OLD_DEMO = ["Park Yatak & Anne Yanı Beşik","3'ü 1 Araç Bebek Arabası (Oto Koltuklu)","Bebek Bakım Çantası & Alt Açma Seti","Cam Biberon Seti (0-6 Ay)","Müslin Örtü Seti (4'lü)"];
 const rows = (resP.data || []).filter(p => !OLD_DEMO.includes(p.name));
 if (resR.data) resR.data = resR.data.filter(r => Date.parse(r.created_at) >= NEW_LIST_START);
+// Bu tarayıcıda olup ortak listede olmayan kayıtları ortak listeye gönder (veritabanı kapalıyken yapılanlar dahil)
+if (!resR.error && resR.data) {
+  const dbIds = new Set(resR.data.map(r => String(r.id)));
+  const localNames = {}; try { (JSON.parse(localStorage.getItem(LS_P) || "[]")).concat(products).forEach(p => localNames[p.id] = p.name); } catch(e) {}
+  const pending = reservations.filter(r => !dbIds.has(String(r.id)) && Date.parse(r.created_at) >= NEW_LIST_START)
+    .map(r => ({ id: r.id, product_id: r.product_id, product_name: r.product_name || localNames[r.product_id] || null, name: r.name, quantity: r.quantity, amount: r.amount, note: r.note, created_at: r.created_at }));
+  if (pending.length) {
+    try {
+      const up = await supabaseClient.from("reservations").upsert(pending, { onConflict: "id", ignoreDuplicates: true });
+      if (!up.error) resR.data = resR.data.concat(pending);
+      else console.error("Bekleyen kayıtlar gönderilemedi:", up.error);
+    } catch(e) { console.error("Bekleyen kayıtlar gönderilemedi:", e); }
+  }
+}
 if (!fromSheet && !resP.error && rows.length > 0) { products = rows; reservations = resR.data || []; renderAll(); }
 else if (fromSheet && !resR.error && resR.data && resR.data.length) { reservations = resR.data; renderAll(); }
 else if (!resR.error && resR.data && resR.data.length) {
@@ -449,7 +463,7 @@ e.preventDefault();
 const productId = Number(document.getElementById("resProductId").value);
 const type = document.getElementById("resType").value;
 const newRes = {
-id: Date.now(), product_id: productId,
+id: Date.now(), product_id: productId, product_name: (products.find(p => Number(p.id) === productId) || {}).name || null,
 name: document.getElementById("resName").value.trim(),
 quantity: type === "single" ? Number(document.getElementById("resQuantity").value) : 1,
 amount: type === "group" ? Number(document.getElementById("resAmount").value) : 0,
@@ -549,7 +563,7 @@ const p = products.find(x => Number(x.id) === Number(r.product_id));
 const details = r.amount > 0 ? `${r.amount} TL Katkı` : `${r.quantity} Adet`;
 return `<div class="admin-card-item">
 <strong style="color:#527d92;font-size:15px;">${escapeHtml(r.name)}</strong>
-<div style="font-size:13px;margin-top:2px;"><strong>Ürün:</strong> ${escapeHtml(p ? p.name : "Silinmiş Ürün")} (${details})</div>
+<div style="font-size:13px;margin-top:2px;"><strong>Ürün:</strong> ${escapeHtml(p ? p.name : (r.product_name || "Silinmiş Ürün"))} (${details})</div>
 ${r.note ? `<div style="font-size:12px;color:#666;font-style:italic;margin-top:4px;">"${escapeHtml(r.note)}"</div>` : ''}
 <div style="font-size:11px;color:#8a949b;margin-top:4px;">Tarih: ${new Date(r.created_at).toLocaleDateString("tr-TR")}</div>
 </div>`;
