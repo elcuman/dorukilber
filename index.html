@@ -326,11 +326,14 @@ function rowToProduct(r, known){
 async function loadFromSheet(){
   const res = await fetch(SHEET_CSV + "&t=" + Date.now());
   if(!res.ok) throw new Error("sheet " + res.status);
-  const rows = parseCSV(await res.text()).filter(r=>r[1]&&r[1].trim()&&r[1].trim()!=="Gereksinim");
+  const all = parseCSV(await res.text());
+  const hdr = all.find(r=>r.some(c=>/gereksinim/i.test(c))) || [];
+  const gi = hdr.findIndex(c=>/g[öo]rsel|foto|resim/i.test(c));
+  const rows = all.filter(r=>r[1]&&r[1].trim()&&r[1].trim()!=="Gereksinim");
   if(!rows.length) throw new Error("sheet boş");
   const byName={}; (window.INITIAL_PRODUCTS||[]).forEach(p=>{const linkMap={};String(p.link||"").split("\n").forEach(l=>{const a=l.split("|");if(a[1]&&a[2])linkMap[a[1]]=a[2]});byName[normName(p.name)]={p,linkMap}});
   const seen=new Set();
-  return rows.map(r=>{const p=rowToProduct(r, byName[normName(r[1])]); while(seen.has(p.id))p.id++; seen.add(p.id); return p;});
+  return rows.map(r=>{const p=rowToProduct(r, byName[normName(r[1])]); const g=gi>-1?String(r[gi]||"").trim():""; if(/^https?:\/\//.test(g))p.image=g; while(seen.has(p.id))p.id++; seen.add(p.id); return p;});
 }
 
 /* HESAPLAR */

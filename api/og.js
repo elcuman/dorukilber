@@ -42,7 +42,6 @@ module.exports = async function handler(req, res) {
     clearTimeout(t);
     const html = (await r.text()).slice(0, 1500000);
     const img = pick(html, r.url || url);
-    if (req.query.debug) { res.setHeader("Cache-Control", "no-store"); res.status(200).json({ status: r.status, final: r.url, len: html.length, title: (html.match(/<title[^>]*>([^<]*)/i) || [])[1], img, head: html.slice(0, 600) }); return; }
     if (!img) { res.setHeader("Cache-Control", "public, s-maxage=3600"); res.status(404).send("görsel yok"); return; }
     res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
     res.redirect(302, img);
