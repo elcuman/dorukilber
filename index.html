@@ -102,6 +102,8 @@ a.product-image{text-decoration:none;cursor:pointer}
 .address-box{background:var(--blue-soft);border-radius:14px;padding:14px 16px;margin:14px 0;font-size:13px;line-height:1.5}
 .address-box strong{display:block;font-size:12px;color:var(--blue-dark);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
 .address-box .copy-btn{margin-top:8px;border:0;background:var(--blue-dark);color:#fff;padding:7px 12px;border-radius:9px;font-size:12px;font-weight:700}
+.notice-item{background:#f4f1ec;border-radius:12px;padding:12px 14px;margin:8px 0;font-size:14px;line-height:1.5}
+.notice-item.ok{background:#e9f3ec}
 .toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%) translateY(100px);background:#273b48;color:#fff;padding:14px 22px;border-radius:12px;opacity:0;transition:.3s;z-index:300}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 footer{background:#293d4a;color:#dce4e8;padding:35px 0;text-align:center}
@@ -251,6 +253,13 @@ footer{background:#293d4a;color:#dce4e8;padding:35px 0;text-align:center}
 <button class="primary-btn" onclick="closeModal('thanksModal')">Tamam</button>
 </div>
 </div>
+<div id="noticeModal" class="modal">
+<div class="modal-box">
+<div class="modal-header"><h3>Önerinizle ilgili 💌</h3><button class="close" onclick="closeModal('noticeModal')">×</button></div>
+<div id="noticeBody"></div>
+<button class="primary-btn" style="margin-top:14px" onclick="closeModal('noticeModal')">Tamam</button>
+</div>
+</div>
 <div id="toast" class="toast"></div>
 <footer>
 <div class="container">
@@ -272,7 +281,7 @@ const CAT_EMOJI = {"Giyim":"👕","Beslenme":"🍼","Banyo & Bakım":"🛁","Bez
 const LS_P = "ilber_products_v2", LS_R = "ilber_reservations_v2";
 let products = [], reservations = [], adminLoggedIn = false, activeCat = "";
 let adminPass = ""; let pendingSuggestions = [];
-document.addEventListener("DOMContentLoaded", async () => { renderPregnancy(); startCountdown(); await loadData(); });
+document.addEventListener("DOMContentLoaded", async () => { setTimeout(checkMySuggestions, 1500); renderPregnancy(); startCountdown(); await loadData(); });
 async function loadData() {
 const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
 let fromSheet = false;
@@ -400,6 +409,25 @@ return { id: 2000000 + Number(sgt.id), name: sgt.name, category: sgt.category ||
 target_amount: Number(sgt.target_amount) || 0, collected_amount: 0, brand: sgt.brand || "", description: sgt.description || "",
 image: sgt.image || (links[0] ? ((window.LINK_IMAGES || {})[links[0]] || "/api/og?url=" + encodeURIComponent(links[0])) : ""),
 link: links.map(u => siteName(u) + "|" + u).join("\n"), price_note: sgt.price_note || "", _suggestion: Number(sgt.id), suggested_by: sgt.suggested_by || "" };
+}
+/* ÖNERENE BİLDİRİM: önerinin onay/ret durumu, öneren kişiye siteye tekrar girdiğinde gösterilir */
+const LS_MY = "ilber_my_suggestions";
+function getMySuggestions() { try { return JSON.parse(localStorage.getItem(LS_MY) || "[]"); } catch(e) { return []; } }
+function saveMySuggestions(a) { try { localStorage.setItem(LS_MY, JSON.stringify(a)); } catch(e) {} }
+async function checkMySuggestions() {
+const mine = getMySuggestions(); if (!mine.length || !supabaseClient) return;
+try {
+const r = await supabaseClient.rpc("my_suggestions", { p_tokens: mine.map(m => m.token) });
+if (r.error || !r.data) return;
+const news = [];
+r.data.forEach(row => { const m = mine.find(x => x.token === row.token); if (m && m.status !== row.status && row.status !== "pending") { news.push(row); m.status = row.status; } });
+saveMySuggestions(mine);
+if (!news.length) return;
+document.getElementById("noticeBody").innerHTML = news.map(n => n.status === "approved"
+? `<div class="notice-item ok">🎉 <strong>${escapeHtml(n.name)}</strong> önerinizi Buse &amp; Ufuk onayladı, artık listede herkes görebiliyor. Çok teşekkürler!</div>`
+: `<div class="notice-item">🤍 <strong>${escapeHtml(n.name)}</strong> öneriniz bu kez listeye eklenmedi. Düşündüğünüz için yine de çok teşekkür ederiz.</div>`).join("");
+openModal("noticeModal");
+} catch(e) {}
 }
 /* HESAPLAR */
 const isGroupP = p => Number(p.target_amount) > 0;
@@ -585,8 +613,10 @@ description: document.getElementById("pDescription").value.trim()
 if (!supabaseClient) { showToast("Şu an kaydedilemiyor, lütfen biraz sonra tekrar deneyin."); return; }
 try {
 if (isSuggestion) {
-const r = await supabaseClient.from("suggestions").insert({ ...data, suggested_by: document.getElementById("pSuggestedBy").value.trim(), status: "pending" });
+const token = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
+const r = await supabaseClient.from("suggestions").insert({ ...data, suggested_by: document.getElementById("pSuggestedBy").value.trim(), status: "pending", token });
 if (r.error) throw r.error;
+const mine = getMySuggestions(); mine.push({ token, name: data.name, status: "pending" }); saveMySuggestions(mine);
 closeModal("addProductModal");
 showToast("Teşekkürler! Öneriniz Buse & Ufuk'un onayına gönderildi. 💌");
 } else {
