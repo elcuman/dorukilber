@@ -99,6 +99,9 @@ a.product-image{text-decoration:none;cursor:pointer}
 .admin-actions{display:flex;gap:7px;margin-top:8px}
 .small-btn{border:0;padding:7px 11px;border-radius:8px;background:#edf0f1;font-size:12px}
 .danger{background:#f6dddd;color:#8e5050}
+.address-box{background:var(--blue-soft);border-radius:14px;padding:14px 16px;margin:14px 0;font-size:13px;line-height:1.5}
+.address-box strong{display:block;font-size:12px;color:var(--blue-dark);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+.address-box .copy-btn{margin-top:8px;border:0;background:var(--blue-dark);color:#fff;padding:7px 12px;border-radius:9px;font-size:12px;font-weight:700}
 .toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%) translateY(100px);background:#273b48;color:#fff;padding:14px 22px;border-radius:12px;opacity:0;transition:.3s;z-index:300}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 footer{background:#293d4a;color:#dce4e8;padding:35px 0;text-align:center}
@@ -199,6 +202,8 @@ footer{background:#293d4a;color:#dce4e8;padding:35px 0;text-align:center}
 <div id="singleQtyGroup" class="form-group"><label>Kaç Adet Alacaksınız?</label><select id="resQuantity"></select></div>
 <div id="groupAmountGroup" class="form-group" style="display:none;"><label>Katkı Miktarınız (TL) *</label><input id="resAmount" type="number" min="50" step="50" placeholder="Örn. 500"></div>
 <div class="form-group"><label>Doruk İlber'e Notunuz (İsteğe Bağlı)</label><textarea id="resNote" placeholder="Minik Doruk'a tatlı bir mesaj bırakabilirsiniz..."></textarea></div>
+<p style="font-size:12px;color:#71808c;margin:0">Aldığınız hediyeyi aşağıdaki adrese gönderebilirsiniz.</p>
+<div class="address-box"><strong>📦 Gönderim adresi</strong><span class="addr-text"></span><br><button type="button" class="copy-btn" onclick="copyAddress()">Adresi Kopyala</button></div>
 <button class="primary-btn" type="submit">Hediyeyi Onayla ❤️</button>
 </form>
 </div>
@@ -230,6 +235,14 @@ footer{background:#293d4a;color:#dce4e8;padding:35px 0;text-align:center}
 <div class="form-group"><label>Admin Şifresi</label><input id="adminPassword" type="password" required></div>
 <button class="primary-btn">Giriş Yap</button>
 </form>
+</div>
+</div>
+<div id="thanksModal" class="modal">
+<div class="modal-box">
+<div class="modal-header"><h3>Teşekkür ederiz! ❤️</h3><button class="close" onclick="closeModal('thanksModal')">×</button></div>
+<p style="color:#52616d;line-height:1.6">Hediyeniz listeye işlendi. Lütfen hediyeyi aşağıdaki adrese gönderin:</p>
+<div class="address-box"><strong>📦 Gönderim adresi</strong><span class="addr-text"></span><br><button type="button" class="copy-btn" onclick="copyAddress()">Adresi Kopyala</button></div>
+<button class="primary-btn" onclick="closeModal('thanksModal')">Tamam</button>
 </div>
 </div>
 <div id="toast" class="toast"></div>
@@ -356,6 +369,14 @@ async function loadFromSheet(){
   return list;
 }
 
+/* GÖNDERİM ADRESİ */
+const DELIVERY_ADDRESS = "Bahçeşehir 2. Kısım Mah., Aldemir Sok., Bahçekent Emlak Konut, 654 Ada, 2. Blok, Kat 8, Daire 36, Başakşehir / İstanbul";
+document.querySelectorAll(".addr-text").forEach(e => e.textContent = DELIVERY_ADDRESS);
+function copyAddress() {
+  const done = () => showToast("Adres kopyalandı 📋");
+  if (navigator.clipboard) navigator.clipboard.writeText(DELIVERY_ADDRESS).then(done).catch(() => prompt("Adresi kopyalayın:", DELIVERY_ADDRESS));
+  else prompt("Adresi kopyalayın:", DELIVERY_ADDRESS);
+}
 /* HESAPLAR */
 const isGroupP = p => Number(p.target_amount) > 0;
 function getReservedQuantity(id) { return reservations.filter(r => Number(r.product_id) === Number(id)).reduce((s, r) => s + (Number(r.quantity) || 0), 0); }
@@ -485,7 +506,8 @@ if (newRes.amount > 0) { const prod = products.find(p => Number(p.id) === produc
 saveDataLocal();
 this.reset();
 closeModal("reservationModal");
-showToast(dbSaveFailed ? "Kaydınız bu cihaza alındı ama ortak listeye ulaşılamadı. Lütfen Buse & Ufuk'a haber verin." : "Hediyeniz için teşekkür ederiz! ❤️"); dbSaveFailed = false;
+if (dbSaveFailed) showToast("Kaydınız bu cihaza alındı ama ortak listeye ulaşılamadı. Lütfen Buse & Ufuk'a haber verin."); dbSaveFailed = false;
+openModal("thanksModal");
 await loadData();
 });
 /* ÜRÜN EKLE / DÜZENLE */
