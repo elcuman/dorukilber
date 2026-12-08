@@ -310,10 +310,10 @@ function priceOf(approx,real){const r=numTR(real);if(r!=null)return tl(r);if(rea
 function rowToProduct(r, known){
   let name=String(r[1]||"").trim().replace("Taçınabilir","Taşınabilir"); name=name.charAt(0).toLocaleUpperCase("tr-TR")+name.slice(1);
   const m=name.match(/(\d+)\s*(adet|set|çift|paket)/i);
-  const links=[];let brand="";const sizes=new Set();
+  const links=[];let brand="";const sizes=new Set();let firstUrl="";
   String(r[5]||"").split(/\n+/).map(s=>s.trim()).filter(Boolean).forEach(line=>{
     const mu=line.match(/https?:\/\/\S+/);
-    if(mu){const u=cleanUrl(mu[0]);const lab=(line.slice(mu.index+mu[0].length).match(/\(([^)]*)\)/)||[])[1];if(lab&&/ay|doğan/i.test(lab))sizes.add(lab.trim());
+    if(mu){const u=cleanUrl(mu[0]);if(!firstUrl)firstUrl=u;const lab=(line.slice(mu.index+mu[0].length).match(/\(([^)]*)\)/)||[])[1];if(lab&&/ay|doğan/i.test(lab))sizes.add(lab.trim());
       const old=known&&known.linkMap[u];links.push(siteName(u)+(lab?` · ${lab.trim()}`:"")+"|"+u+(old?"|"+old:""));}
     else brand=line.replace(" | "," · ");
   });
@@ -321,7 +321,7 @@ function rowToProduct(r, known){
   if(!desc&&sizes.size)desc="Beden seçenekleri: "+[...sizes].join(", ")+". Linklerden birini veya benzerini seçebilirsiniz.";
   return {id: known?known.p.id:1000+Math.abs([...normName(name)].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7))%900000,
     name, category: known&&known.p.category||catOf(name), quantity: m?parseInt(m[1]):1, target_amount:0, collected_amount:0,
-    brand, description: desc, image: known&&known.p.image||"", link: links.join("\n"), price_note: priceOf(r[3], r[4])};
+    brand, description: desc, image: known&&known.p.image||(firstUrl?"/api/og?url="+encodeURIComponent(firstUrl):""), link: links.join("\n"), price_note: priceOf(r[3], r[4])};
 }
 async function loadFromSheet(){
   const res = await fetch(SHEET_CSV + "&t=" + Date.now());
