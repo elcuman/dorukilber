@@ -314,14 +314,14 @@ function rowToProduct(r, known){
   String(r[5]||"").split(/\n+/).map(s=>s.trim()).filter(Boolean).forEach(line=>{
     const mu=line.match(/https?:\/\/\S+/);
     if(mu){const u=cleanUrl(mu[0]);if(!firstUrl)firstUrl=u;const lab=(line.slice(mu.index+mu[0].length).match(/\(([^)]*)\)/)||[])[1];if(lab&&/ay|doğan/i.test(lab))sizes.add(lab.trim());
-      const old=known&&known.linkMap[u];links.push(siteName(u)+(lab?` · ${lab.trim()}`:"")+"|"+u+(old?"|"+old:""));}
+      const old=(window.LINK_IMAGES||{})[u]||(known&&known.linkMap[u]);links.push(siteName(u)+(lab?` · ${lab.trim()}`:"")+"|"+u+(old?"|"+old:""));}
     else brand=line.replace(" | "," · ");
   });
   let desc=known&&known.p.description||"";
   if(!desc&&sizes.size)desc="Beden seçenekleri: "+[...sizes].join(", ")+". Linklerden birini veya benzerini seçebilirsiniz.";
   return {id: known?known.p.id:1000+Math.abs([...normName(name)].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7))%900000,
     name, category: known&&known.p.category||catOf(name), quantity: m?parseInt(m[1]):1, target_amount:0, collected_amount:0,
-    brand, description: desc, image: known&&known.p.image||(firstUrl?"/api/og?url="+encodeURIComponent(firstUrl):""), link: links.join("\n"), price_note: priceOf(r[3], r[4])};
+    brand, description: desc, image: (firstUrl&&(window.LINK_IMAGES||{})[firstUrl])||known&&known.p.image||"", _first: firstUrl, link: links.join("\n"), price_note: priceOf(r[3], r[4])};
 }
 async function loadFromSheet(){
   const res = await fetch(SHEET_CSV + "&t=" + Date.now());
@@ -333,7 +333,13 @@ async function loadFromSheet(){
   if(!rows.length) throw new Error("sheet boş");
   const byName={}; (window.INITIAL_PRODUCTS||[]).forEach(p=>{const linkMap={};String(p.link||"").split("\n").forEach(l=>{const a=l.split("|");if(a[1]&&a[2])linkMap[a[1]]=a[2]});byName[normName(p.name)]={p,linkMap}});
   const seen=new Set();
-  return rows.map(r=>{const p=rowToProduct(r, byName[normName(r[1])]); const g=gi>-1?String(r[gi]||"").trim():""; if(/^https?:\/\//.test(g))p.image=g; while(seen.has(p.id))p.id++; seen.add(p.id); return p;});
+  const list = rows.map(r=>{const p=rowToProduct(r, byName[normName(r[1])]); const g=gi>-1?String(r[gi]||"").trim():""; if(/^https?:\/\//.test(g))p.image=g; while(seen.has(p.id))p.id++; seen.add(p.id); return p;});
+  // Fotoğrafı olmayan satır: aynı ürün grubunun fotoğrafı ("Atlet çıtçıtlı uzun kol / 3-6 Ay" → "Atlet çıtçıtlı uzun kol"), yoksa linkten otomatik
+  const base = n => normName(String(n).split(/\s[\/–-]\s|\s\/|\/\s/)[0]);
+  const pool = list.concat(window.INITIAL_PRODUCTS||[]).filter(q=>q.image&&!String(q.image).startsWith("/api/"));
+  list.forEach(p=>{ if(!p.image){ const b=base(p.name); const q=pool.find(q=>q!==p&&(base(q.name)===b||normName(q.name).startsWith(b+" ")));
+    p.image = q ? q.image : (p._first ? "/api/og?url="+encodeURIComponent(p._first) : ""); } delete p._first; });
+  return list;
 }
 
 /* HESAPLAR */
