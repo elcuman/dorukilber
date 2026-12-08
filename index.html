@@ -443,6 +443,7 @@ for (let i = 1; i <= getRemainingQuantity(p); i++) { const o = document.createEl
 }
 openModal("reservationModal");
 }
+let dbSaveFailed = false;
 document.getElementById("reservationForm").addEventListener("submit", async function(e) {
 e.preventDefault();
 const productId = Number(document.getElementById("resProductId").value);
@@ -457,19 +458,20 @@ created_at: new Date().toISOString()
 };
 if (supabaseClient) {
 try {
-await supabaseClient.from("reservations").insert(newRes);
+const ins = await supabaseClient.from("reservations").insert(newRes);
+if (ins && ins.error) { console.error("Rezervasyon ortak listeye kaydedilemedi:", ins.error); dbSaveFailed = true; }
 if (newRes.amount > 0) {
 const prod = products.find(p => Number(p.id) === productId);
 await supabaseClient.from("products").update({ collected_amount: (Number(prod.collected_amount) || 0) + newRes.amount }).eq("id", productId);
 }
-} catch(e){}
-}
+} catch(e){ console.error("Rezervasyon ortak listeye kaydedilemedi:", e); dbSaveFailed = true; }
+} else { dbSaveFailed = true; }
 reservations.push(newRes);
 if (newRes.amount > 0) { const prod = products.find(p => Number(p.id) === productId); if (prod) prod.collected_amount = (Number(prod.collected_amount) || 0) + newRes.amount; }
 saveDataLocal();
 this.reset();
 closeModal("reservationModal");
-showToast("Hediyeniz için teşekkür ederiz! ❤️");
+showToast(dbSaveFailed ? "Kaydınız bu cihaza alındı ama ortak listeye ulaşılamadı. Lütfen Buse & Ufuk'a haber verin." : "Hediyeniz için teşekkür ederiz! ❤️"); dbSaveFailed = false;
 await loadData();
 });
 /* ÜRÜN EKLE / DÜZENLE */
