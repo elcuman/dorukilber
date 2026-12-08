@@ -164,7 +164,7 @@ footer{background:#293d4a;color:#dce4e8;padding:35px 0;text-align:center}
 <option value="done">Tamamlananlar</option>
 </select>
 </div>
-<button class="add-suggestion-btn" onclick="openAddProductModal(true)"><span>+</span> Ürün Öner / Ekle</button>
+<button class="add-suggestion-btn" onclick="openAddProductModal(true)"><span>+</span> Ürün Öner</button>
 </div>
 <div class="chips" id="categoryChips"></div>
 <div id="productsGrid" class="products-grid"></div>
@@ -180,8 +180,12 @@ footer{background:#293d4a;color:#dce4e8;padding:35px 0;text-align:center}
 </div>
 <div class="admin-grid">
 <div>
-<h3>Ürün Yönetimi &amp; Ekleme</h3>
+<h3>Onay Bekleyen Öneriler</h3>
+<div id="adminPendingList"><p style="color:#71808c;">Yükleniyor...</p></div>
+<h3 style="margin-top:28px">Ürün Ekle</h3>
+<p style="font-size:13px;color:#71808c;line-height:1.5">Ana liste <a href="https://docs.google.com/spreadsheets/d/1yFofaGpHZl1Su_tgIQ12_X3YBtpzeJ3_scPxvL_cQ5w/edit" target="_blank" rel="noopener">Google Sheet</a>'ten gelir; kalıcı değişiklikleri orada yapın. Buradan eklediğiniz ürün onaylı olarak hemen yayına girer.</p>
 <button class="primary-btn" onclick="openAddProductModal(false)" style="margin-bottom:15px;">+ Yeni Ürün Ekle</button>
+<h3 style="margin-top:20px">Ürünler</h3>
 <div id="adminProductsList"></div>
 </div>
 <div>
@@ -213,6 +217,8 @@ footer{background:#293d4a;color:#dce4e8;padding:35px 0;text-align:center}
 <div class="modal-header"><h3 id="addProductModalTitle">Yeni Ürün Ekle</h3><button class="close" onclick="closeModal('addProductModal')">×</button></div>
 <form id="productForm">
 <input type="hidden" id="editProductId"><input type="hidden" id="isSuggestionFlag" value="false">
+<p id="suggestInfo" style="font-size:13px;color:#71808c;line-height:1.5;margin-top:0">Öneriniz Buse &amp; Ufuk'un onayına gider; onaylanınca listede herkese görünür.</p>
+<div class="form-group" id="suggestedByField"><label>Adınız *</label><input id="pSuggestedBy" placeholder="Örn. Ayşe Teyze"></div>
 <div class="form-group"><label>Ürün Adı *</label><input id="pName" required></div>
 <div class="form-group"><label>Kategori *</label><input id="pCategory" list="catList" placeholder="Örn. Giyim, Beslenme" required><datalist id="catList"></datalist></div>
 <div class="form-group"><label>Ortak Alıma Açık Mı? (Grup Hediyesi)</label>
@@ -265,7 +271,7 @@ const INITIAL_PRODUCTS = window.INITIAL_PRODUCTS || [];
 const CAT_EMOJI = {"Giyim":"👕","Beslenme":"🍼","Banyo & Bakım":"🛁","Bez & Alt Değiştirme":"🧷","Sağlık & Güvenlik":"🌡️","Uyku & Tekstil":"🛏️","Taşıma":"🤱","Bebek Odası":"💡"};
 const LS_P = "ilber_products_v2", LS_R = "ilber_reservations_v2";
 let products = [], reservations = [], adminLoggedIn = false, activeCat = "";
-const ADMIN_PASSWORD = "ilber2026";
+let adminPass = ""; let pendingSuggestions = [];
 document.addEventListener("DOMContentLoaded", async () => { renderPregnancy(); startCountdown(); await loadData(); });
 async function loadData() {
 const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
@@ -287,6 +293,16 @@ try {
 const sheetProducts = await withTimeout(loadFromSheet(), 6000);
 products = sheetProducts; localStorage.setItem(LS_P, JSON.stringify(products)); renderAll(); fromSheet = true;
 } catch(e) { console.log("Google Sheet okunamadı, kayıtlı liste gösteriliyor.", e); }
+// 2b) Onaylanmış ziyaretçi önerileri listeye eklenir
+if (supabaseClient) {
+try {
+const sg = await withTimeout(supabaseClient.from("suggestions").select("*").eq("status", "approved").order("created_at", { ascending: true }), 5000);
+if (!sg.error && sg.data) {
+products = products.filter(p => !p._suggestion).concat(sg.data.map(suggestionToProduct));
+renderAll();
+}
+} catch(e) { console.log("Öneriler okunamadı.", e); }
+}
 // 3) Ortak veritabanından rezervasyonlar (en fazla 5 sn bekle; eski demo dönemine ait kayıtlar yok sayılır)
 const NEW_LIST_START = Date.parse("2026-12-07T16:00:00Z");
 if (supabaseClient) {
@@ -377,6 +393,14 @@ function copyAddress() {
   if (navigator.clipboard) navigator.clipboard.writeText(DELIVERY_ADDRESS).then(done).catch(() => prompt("Adresi kopyalayın:", DELIVERY_ADDRESS));
   else prompt("Adresi kopyalayın:", DELIVERY_ADDRESS);
 }
+/* ZİYARETÇİ ÖNERİLERİ (admin onaylı) */
+function suggestionToProduct(sgt) {
+const links = String(sgt.link || "").split(/\n+/).map(l => l.trim()).filter(l => /^https?:\/\//.test(l));
+return { id: 2000000 + Number(sgt.id), name: sgt.name, category: sgt.category || catOf(sgt.name || ""), quantity: Number(sgt.quantity) || 1,
+target_amount: Number(sgt.target_amount) || 0, collected_amount: 0, brand: sgt.brand || "", description: sgt.description || "",
+image: sgt.image || (links[0] ? ((window.LINK_IMAGES || {})[links[0]] || "/api/og?url=" + encodeURIComponent(links[0])) : ""),
+link: links.map(u => siteName(u) + "|" + u).join("\n"), price_note: sgt.price_note || "", _suggestion: Number(sgt.id), suggested_by: sgt.suggested_by || "" };
+}
 /* HESAPLAR */
 const isGroupP = p => Number(p.target_amount) > 0;
 function getReservedQuantity(id) { return reservations.filter(r => Number(r.product_id) === Number(id)).reduce((s, r) => s + (Number(r.quantity) || 0), 0); }
@@ -448,7 +472,7 @@ ${p.price_note ? `<div class="price-tag">${escapeHtml(p.price_note)}</div>` : ""
 <div class="product-body">
 <div class="category">${escapeHtml(p.category || "İhtiyaç")}</div>
 <h3>${first ? `<a class="title-link" href="${escapeHtml(first.url)}" target="_blank" rel="noopener">${escapeHtml(p.name)}</a>` : escapeHtml(p.name)}</h3>
-${group ? `<span class="group-gift-badge">🤝 Ortak Hediye / Katkı</span>` : ""}
+${group ? `<span class="group-gift-badge">🤝 Ortak Hediye / Katkı</span>` : ""}${p._suggestion ? `<span class="group-gift-badge" style="background:#f3ecdf;color:#8a6a3d">💡 Önerilen${p.suggested_by ? " · " + escapeHtml(p.suggested_by) : ""}</span>` : ""}
 ${p.description ? `<div class="product-description">${escapeHtml(p.description)}</div>` : ""}
 ${p.brand ? `<div class="meta"><div><span>Marka/Model:</span> ${escapeHtml(p.brand)} ${escapeHtml(p.model || "")}</div></div>` : ""}
 ${links.length ? `<div class="links">${links.map(l => `<a class="link-pill${l.img ? ' has-img' : ''}" href="${escapeHtml(l.url)}" target="_blank" rel="noopener">${l.img ? `<img src="${escapeHtml(l.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${escapeHtml(l.label)} ↗</a>`).join("")}</div>` : ""}
@@ -520,7 +544,10 @@ function openAddProductModal(isSuggestion = false) {
 document.getElementById("productForm").reset();
 document.getElementById("editProductId").value = "";
 document.getElementById("isSuggestionFlag").value = isSuggestion ? "true" : "false";
-document.getElementById("addProductModalTitle").textContent = isSuggestion ? "Ürün Öner veya Ekle" : "Yeni Ürün Ekle";
+document.getElementById("addProductModalTitle").textContent = isSuggestion ? "Ürün Öner" : "Yeni Ürün Ekle";
+document.getElementById("suggestInfo").style.display = isSuggestion ? "block" : "none";
+document.getElementById("suggestedByField").style.display = isSuggestion ? "block" : "none";
+document.getElementById("pSuggestedBy").required = isSuggestion;
 toggleGroupGiftFields(); openModal("addProductModal");
 }
 function editProduct(id) {
@@ -542,41 +569,69 @@ toggleGroupGiftFields();
 }
 document.getElementById("productForm").addEventListener("submit", async function(e) {
 e.preventDefault();
-const editId = document.getElementById("editProductId").value;
+const isSuggestion = document.getElementById("isSuggestionFlag").value === "true";
 const g = document.getElementById("pIsGroup").value === "true";
-const old = editId ? products.find(p => Number(p.id) === Number(editId)) : null;
-const pData = {
-id: editId ? Number(editId) : Date.now(),
+const data = {
 name: document.getElementById("pName").value.trim(),
 category: document.getElementById("pCategory").value.trim(),
 quantity: g ? 1 : Number(document.getElementById("pQuantity").value || 1),
 target_amount: g ? Number(document.getElementById("pTargetAmount").value || 0) : 0,
-collected_amount: old ? (Number(old.collected_amount) || 0) : 0,
 price_note: document.getElementById("pPrice").value.trim(),
 brand: document.getElementById("pBrand").value.trim(),
-link: document.getElementById("pLink").value.trim(),
+link: document.getElementById("pLink").value.trim().split(/\n+/).map(l => (l.match(/https?:\/\/\S+/) || [""])[0]).filter(Boolean).join("\n"),
 image: document.getElementById("pImage").value.trim(),
 description: document.getElementById("pDescription").value.trim()
 };
-if (supabaseClient) {
-try { editId ? await supabaseClient.from("products").update(pData).eq("id", editId) : await supabaseClient.from("products").insert(pData); } catch(e){}
-}
-if (old) Object.assign(old, pData); else products.push(pData);
-saveDataLocal();
+if (!supabaseClient) { showToast("Şu an kaydedilemiyor, lütfen biraz sonra tekrar deneyin."); return; }
+try {
+if (isSuggestion) {
+const r = await supabaseClient.from("suggestions").insert({ ...data, suggested_by: document.getElementById("pSuggestedBy").value.trim(), status: "pending" });
+if (r.error) throw r.error;
 closeModal("addProductModal");
-showToast(editId ? "Ürün güncellendi." : "Ürün başarıyla eklendi.");
-await loadData();
+showToast("Teşekkürler! Öneriniz Buse & Ufuk'un onayına gönderildi. 💌");
+} else {
+const r = await supabaseClient.rpc("admin_add_product", { p_pass: adminPass, p_data: data });
+if (r.error) throw r.error;
+closeModal("addProductModal");
+showToast("Ürün eklendi ve yayına alındı.");
+await loadData(); await loadPending();
+}
+} catch(err) { console.error(err); showToast("Kaydedilemedi, lütfen tekrar deneyin."); }
 });
 /* ADMIN */
+async function loadPending() {
+const el = document.getElementById("adminPendingList");
+try {
+const r = await supabaseClient.rpc("admin_list_suggestions", { p_pass: adminPass });
+if (r.error) throw r.error;
+pendingSuggestions = r.data || [];
+const pend = pendingSuggestions.filter(x => x.status === "pending");
+el.innerHTML = pend.length ? pend.map(x => `
+<div class="admin-card-item">
+<strong>${escapeHtml(x.name)}</strong> <span style="color:#71808c">(${escapeHtml(x.category || "")})</span>
+<div style="font-size:12px;color:#71808c;margin-top:2px;">Öneren: ${escapeHtml(x.suggested_by || "-")} · Adet: ${Number(x.quantity) || 1}${x.price_note ? " · " + escapeHtml(x.price_note) : ""}</div>
+${x.description ? `<div style="font-size:12px;color:#666;margin-top:2px;">${escapeHtml(x.description)}</div>` : ""}
+${x.link ? String(x.link).split("\n").map(u => `<div style="font-size:12px"><a href="${escapeHtml(u)}" target="_blank" rel="noopener">${escapeHtml(siteName(u))} ↗</a></div>`).join("") : ""}
+<div class="admin-actions">
+<button class="small-btn" style="background:#e3f0e6;color:#3d6b4a" onclick="setSuggestion(${Number(x.id)}, 'approved')">Onayla</button>
+<button class="small-btn danger" onclick="setSuggestion(${Number(x.id)}, 'rejected')">Reddet</button>
+</div>
+</div>`).join("") : "<p style='color:#71808c;'>Onay bekleyen öneri yok.</p>";
+} catch(e) { console.error(e); el.innerHTML = "<p style='color:#9b5c5c;'>Öneriler yüklenemedi.</p>"; }
+}
+async function setSuggestion(id, status) {
+if (status === "rejected" && !confirm("Bu öneriyi reddetmek / listeden kaldırmak istiyor musunuz?")) return;
+const r = await supabaseClient.rpc("admin_set_suggestion_status", { p_pass: adminPass, p_id: id, p_status: status });
+if (r.error) { console.error(r.error); showToast("İşlem yapılamadı."); return; }
+showToast(status === "approved" ? "Onaylandı, artık herkes görüyor." : "Kaldırıldı.");
+await loadData(); await loadPending();
+}
 function renderAdmin() {
 document.getElementById("adminProductsList").innerHTML = products.map(p => `
 <div class="admin-card-item">
-<strong>${escapeHtml(p.name)}</strong> <span style="color:#71808c">(${escapeHtml(p.category)})</span>
+<strong>${escapeHtml(p.name)}</strong> <span style="color:#71808c">(${escapeHtml(p.category)})</span>${p._suggestion ? ` <span class="group-gift-badge" style="margin:0 0 0 4px">Öneri${p.suggested_by ? ": " + escapeHtml(p.suggested_by) : ""}</span>` : ""}
 <div style="font-size:12px;color:#71808c;margin-top:2px;">${isGroupP(p) ? 'Katkı: ' + getCollectedAmount(p) + ' / ' + p.target_amount + ' TL' : 'Alınan: ' + getReservedQuantity(p.id) + ' / ' + p.quantity}</div>
-<div class="admin-actions">
-<button class="small-btn" onclick="editProduct(${Number(p.id)})">Düzenle</button>
-<button class="small-btn danger" onclick="deleteProduct(${Number(p.id)})">Sil</button>
-</div>
+${p._suggestion ? `<div class="admin-actions"><button class="small-btn danger" onclick="setSuggestion(${p._suggestion}, 'rejected')">Listeden Kaldır</button></div>` : ""}
 </div>`).join("");
 const resList = document.getElementById("adminReservationsList");
 if (!reservations.length) { resList.innerHTML = "<p style='color:#71808c;'>Henüz hediye/katkı yapılmamış.</p>"; return; }
@@ -591,23 +646,19 @@ ${r.note ? `<div style="font-size:12px;color:#666;font-style:italic;margin-top:4
 </div>`;
 }).join("");
 }
-async function deleteProduct(id) {
-if (!confirm("Ürünü silmek istediğinize emin misiniz?")) return;
-if (supabaseClient) { try { await supabaseClient.from("products").delete().eq("id", id); } catch(e){} }
-products = products.filter(p => Number(p.id) !== Number(id));
-saveDataLocal();
-await loadData();
-}
-document.getElementById("adminLoginForm").addEventListener("submit", function(e) {
+document.getElementById("adminLoginForm").addEventListener("submit", async function(e) {
 e.preventDefault();
-if (document.getElementById("adminPassword").value === ADMIN_PASSWORD) {
-adminLoggedIn = true; closeModal("adminLoginModal");
+const pass = document.getElementById("adminPassword").value;
+let ok = false;
+try { const r = await supabaseClient.rpc("admin_check", { p_pass: pass }); ok = !r.error && r.data === true; } catch(err) {}
+if (ok) {
+adminPass = pass; adminLoggedIn = true; closeModal("adminLoginModal"); this.reset();
 document.getElementById("adminSection").classList.add("visible");
-renderAdmin(); document.getElementById("adminSection").scrollIntoView({ behavior: "smooth" });
+renderAdmin(); loadPending(); document.getElementById("adminSection").scrollIntoView({ behavior: "smooth" });
 showToast("Admin paneline hoş geldiniz.");
-} else showToast("Şifre hatalı.");
+} else showToast("Şifre hatalı ya da bağlantı yok.");
 });
-function logoutAdmin() { adminLoggedIn = false; document.getElementById("adminSection").classList.remove("visible"); }
+function logoutAdmin() { adminLoggedIn = false; adminPass = ""; document.getElementById("adminSection").classList.remove("visible"); }
 /* GEBELİK HAFTASI (tahmini doğum tarihinden otomatik) */
 const DUE = new Date("2027-02-02T00:00:00+03:00");
 const SIZES = {20:["Muz","🍌","~25 cm","~300 g"],21:["Havuç","🥕","~27 cm","~360 g"],22:["Mısır koçanı","🌽","~28 cm","~430 g"],23:["Papaya","🥭","~29 cm","~550 g"],24:["Kavun","🍈","~30 cm","~600 g"],
